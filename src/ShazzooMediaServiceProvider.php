@@ -25,6 +25,7 @@ use FinnWiel\ShazzooMedia\Resources\MediaResource;
 use FinnWiel\ShazzooMedia\Resources\MediaResource\CreateMedia as ShazzooCreateMedia;
 use FinnWiel\ShazzooMedia\Resources\MediaResource\EditMedia as ShazzooEditMedia;
 use FinnWiel\ShazzooMedia\Resources\MediaResource\ListMedia as ShazzooListMedia;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -115,6 +116,30 @@ class ShazzooMediaServiceProvider extends PackageServiceProvider
         View::prependNamespace('curator', __DIR__.'/../resources/views');
         View::prependNamespace('shazzoo_media', __DIR__.'/../resources/views');
         View::addNamespace('livewire', __DIR__.'/../resources/views');
+
+        $this->app->booted(fn () => $this->addMissingCuratorTranslations());
+    }
+
+    /**
+     * Curator ships no Dutch translation. Only fill in the keys that are
+     * missing, so translations from the app or from Curator itself win.
+     */
+    protected function addMissingCuratorTranslations(): void
+    {
+        $translator = $this->app->make('translator');
+
+        foreach (File::files(__DIR__.'/../resources/curator-lang/nl') as $file) {
+            $lines = Arr::prependKeysWith(
+                Arr::dot(require $file->getPathname()),
+                $file->getBasename('.php').'.'
+            );
+
+            $translator->addLines(
+                array_filter($lines, fn (string $key) => ! $translator->hasForLocale("curator::{$key}", 'nl'), ARRAY_FILTER_USE_KEY),
+                'nl',
+                'curator'
+            );
+        }
     }
 
     protected function overrideCuratorConfig(): void
